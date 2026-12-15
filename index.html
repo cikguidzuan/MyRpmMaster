@@ -5,30 +5,103 @@
 <title>Imbas RPM</title>
 <style>
  body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:480px;margin:auto}
- select,button{font-size:16px;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+ label{font-size:12px;color:#555;display:block;margin-top:6px}
+ select,button{font-size:16px;padding:10px;margin:2px 0;width:100%;box-sizing:border-box}
  #tps{display:flex;flex-wrap:wrap;gap:6px}
  #tps button{width:auto;flex:1;min-width:56px}
  #tps button.on{background:#1967d2;color:#fff}
+ #sum{font-size:13px;background:#e8f0fe;padding:8px;border-radius:6px;margin:8px 0}
  #msg{padding:12px;margin:8px 0;border-radius:6px;background:#eee;font-size:16px}
  .ok{background:#ceead6!important}.err{background:#fad2cf!important}
  #reader{width:100%}
+ #recent{list-style:none;padding:0;font-size:13px}
+ #recent li{padding:4px 0;border-bottom:1px solid #eee}
+ #recent li.bad{color:#a50e0e}
+ a.small{font-size:12px;color:#777}
 </style></head><body>
-<select id="tab"></select>
-<select id="sp"></select>
-<div id="tps"></div>
-<div id="msg">Pilih tab, SP dan TP, kemudian imbas.</div>
+
+<label>Kelas</label><select id="kelas"></select>
+<label>Subjek</label><select id="subjek"></select>
+<label>Standard Pembelajaran (SP)</label><select id="sp"></select>
+<label>Tahap Penguasaan (TP)</label><div id="tps"></div>
+
+<div id="sum">-</div>
+<div id="msg">Memuatkan…</div>
 <div id="reader"></div>
+<ul id="recent"></ul>
+<a class="small" href="#" onclick="logKeluar();return false;">Tukar kata laluan</a>
+
 <script src="https://unpkg.com/html5-qrcode"></script>
 <script>
-const API = 'https://script.google.com/macros/s/AKfycbxchR_Qnt_6jNIW1Kwp6glPZ3bwcJuA9ABdniYNkNeYTbuMFbsi1EyIFqvzIo4VFpy-/exec';
+const API = 'https://script.google.com/macros/s/AKfycbzBbLCa_VgWkLJeQIRDL200F-YYOBk8ZwNPmRxCJj7_79hy4VA5-PAveqtCn0005eo/exec';
 
 // Password is typed on the phone and stored locally, never in this file
 let TOKEN = localStorage.getItem('rpmtoken') || prompt('Kata laluan:');
 localStorage.setItem('rpmtoken', TOKEN || '');
 
-let info, tp = '', last = '', lastT = 0;
+let info, tp = '', last = '', lastT = 0, busy = false;
 const $ = id => document.getElementById(id);
+const esc = x => String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const say = (t, c) => { $('msg').textContent = t; $('msg').className = c || ''; };
+
+function logKeluar() { localStorage.removeItem('rpmtoken'); location.reload(); }
+
+function save() {
+  localStorage.setItem('rpmsel', JSON.stringify(
+    { kelas: $('kelas').value, tab: $('subjek').value, sp: $('sp').value, tp: tp }));
+  const t = curTab();
+  $('sum').textContent = t
+    ? t.kelas + ' · T' + t.t + ' ' + t.s + ' · SP ' + $('sp').value + ' · TP ' + (tp || '?')
+    : '-';
+}
+
+function curTab() { return info.tabs.find(t => t.name === $('subjek').value); }
+
+function fillKelas(sel) {
+  const list = [...new Set(info.tabs.map(t => t.kelas))];
+  $('kelas').innerHTML = list.map(k => '<option>' + esc(k) + '</option>').join('');
+  if (sel && list.includes(sel.kelas)) $('kelas').value = sel.kelas;
+  fillSubjek(sel);
+}
+function fillSubjek(sel) {
+  const ts = info.tabs.filter(t => t.kelas === $('kelas').value);
+  $('subjek').innerHTML = ts.map(t =>
+    '<option value="' + esc(t.name) + '">T' + esc(t.t) + ' ' + esc(t.s) + '</option>').join('');
+  if (sel && ts.some(t => t.name === sel.tab)) $('subjek').value = sel.tab;
+  fillSp(sel);
+}
+function fillSp(sel) {
+  const t = curTab();
+  $('sp').innerHTML = t.sp.map(s => '<option>' + esc(s.kod) + '</option>').join('');
+  if (sel && t.sp.some(s => s.kod === sel.sp)) $('sp').value = sel.sp;
+  fillTp(sel);
+}
+function fillTp(sel) {
+  const s = curTab().sp.find(x => x.kod === $('sp').value);
+  tp = '';
+  $('tps').innerHTML = '';
+  s.tp.forEach(v => {
+    const b = document.createElement('button');
+    b.textContent = v;
+    b.onclick = () => pick(String(v));
+    $('tps').appendChild(b);
+  });
+  if (sel && s.tp.map(String).includes(String(sel.tp))) pick(String(sel.tp));
+  else save();
+}
+function pick(v) {
+  tp = v;
+  [...$('tps').children].forEach(c => c.classList.toggle('on', c.textContent === v));
+  save();
+}
+
+function addRecent(text, bad) {
+  const li = document.createElement('li');
+  li.textContent = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) + '  ' + text;
+  if (bad) li.className = 'bad';
+  $('recent').prepend(li);
+  while ($('recent').children.length > 10) $('recent').lastChild.remove();
+}
 
 async function init() {
   try {
@@ -37,42 +110,39 @@ async function init() {
       localStorage.removeItem('rpmtoken');
       return say(info.error + ' (muat semula & cuba lagi)', 'err');
     }
-    $('tab').innerHTML = info.tabs.map(t => `<option>${t.name}</option>`).join('');
-    $('tab').onchange = fillSp; $('sp').onchange = fillTp;
-    fillSp();
+    if (!info.tabs.length) return say('Tiada tab RPM dijumpai. Cipta RPM dahulu.', 'err');
+
+    let sel = {};
+    try { sel = JSON.parse(localStorage.getItem('rpmsel') || '{}'); } catch (e) {}
+    fillKelas(sel);
+    $('kelas').onchange = () => fillSubjek();
+    $('subjek').onchange = () => fillSp();
+    $('sp').onchange = () => fillTp();
+
+    say('Pilih TP, kemudian imbas kod murid.');
     new Html5Qrcode('reader').start({ facingMode: 'environment' },
-      { fps: 10, qrbox: 220 }, onScan);
+      { fps: 10, qrbox: 220 }, onScan)
+      .catch(e => say('Kamera gagal: ' + e, 'err'));
   } catch (e) { say('Gagal sambung: ' + e, 'err'); }
 }
-function curTab() { return info.tabs.find(t => t.name === $('tab').value); }
-function fillSp() {
-  $('sp').innerHTML = curTab().sp.map(s => `<option>${s.kod}</option>`).join('');
-  fillTp();
-}
-function fillTp() {
-  const s = curTab().sp.find(x => x.kod === $('sp').value);
-  tp = '';
-  $('tps').innerHTML = '';
-  s.tp.forEach(v => {
-    const b = document.createElement('button');
-    b.textContent = v;
-    b.onclick = () => { tp = v; [...$('tps').children].forEach(c => c.classList.toggle('on', c === b)); };
-    $('tps').appendChild(b);
-  });
-}
+
 async function onScan(text) {
   const now = Date.now();
-  if (text === last && now - lastT < 3000) return;   // ignore repeat scans within 3s
+  if (busy || (text === last && now - lastT < 3000)) return;   // ignore overlaps & repeats
   if (!tp) return say('Pilih TP dahulu', 'err');
-  last = text; lastT = now;
+  last = text; lastT = now; busy = true;
   say('Menghantar…');
   try {
     const r = await (await fetch(API, { method: 'POST',
-      body: JSON.stringify({ token: TOKEN, id: text, tab: $('tab').value, sp: $('sp').value, tp })
+      body: JSON.stringify({ token: TOKEN, id: text, tab: $('subjek').value, sp: $('sp').value, tp })
     })).json();
-    if (r.ok) { say(`✓ ${r.nama} · ${r.sp} · TP ${r.tp}`, 'ok'); navigator.vibrate && navigator.vibrate(100); }
-    else say(r.error, 'err');
+    if (r.ok) {
+      const m = '✓ ' + r.nama + ' · ' + r.sp + ' · TP ' + r.tp;
+      say(m, 'ok'); addRecent(m, false);
+      navigator.vibrate && navigator.vibrate(100);
+    } else { say(r.error, 'err'); addRecent('✗ ' + r.error, true); }
   } catch (e) { say('Gagal hantar: ' + e, 'err'); }
+  busy = false;
 }
 init();
 </script></body></html>
