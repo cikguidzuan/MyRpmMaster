@@ -4,20 +4,62 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Imbas RPM</title>
 <style>
+ [hidden]{display:none!important}
  body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:480px;margin:auto}
- select,button{font-size:16px;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+ label{font-size:12px;color:#555;display:block;margin-top:6px}
+ select,button{font-size:16px;padding:12px;margin:3px 0;width:100%;box-sizing:border-box;border-radius:6px}
+ select{border:1px solid #bbb;background:#fff}
+ button{border:0;color:#fff;cursor:pointer}
+ .scan{background:#188038;font-size:20px;padding:16px;margin-top:12px}
+ .save{background:#1a73e8;font-size:18px;padding:14px}
+ .grey{background:#5f6368}
+ .save:disabled{background:#9db8e6}
+ #sum{font-size:13px;background:#e8f0fe;padding:8px;border-radius:6px;margin:8px 0}
+ #confirm{border:2px solid #1a73e8;border-radius:8px;padding:10px;margin-top:12px}
+ #sid{font-size:28px;letter-spacing:1px}
  #tps{display:flex;flex-wrap:wrap;gap:6px}
- #tps button{width:auto;flex:1;min-width:56px}
+ #tps button{width:auto;flex:1;min-width:56px;background:#e8eaed;color:#202124}
  #tps button.on{background:#1967d2;color:#fff}
- #msg{padding:12px;margin:8px 0;border-radius:6px;background:#eee;font-size:16px}
+ #msg{padding:12px;margin:10px 0;border-radius:6px;background:#eee;font-size:16px;min-height:20px}
  .ok{background:#ceead6!important}.err{background:#fad2cf!important}
- #reader{width:100%}
+ #recent{list-style:none;padding:0;font-size:13px}
+ #recent li{padding:4px 0;border-bottom:1px solid #eee}
+ #recent li.bad{color:#a50e0e}
+ a.small{font-size:12px;color:#777}
+ /* full-screen scanner */
+ #ov{position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;
+     background:#000;z-index:100;display:none;flex-direction:column;padding:10px;box-sizing:border-box}
+ #ov .hint{color:#fff;text-align:center;padding:8px;font-size:16px}
+ #reader{flex:1;width:100%;overflow:hidden}
 </style></head><body>
-<select id="tab"></select>
-<select id="sp"></select>
-<div id="tps"></div>
-<div id="msg">Pilih tab, SP dan TP, kemudian imbas.</div>
-<div id="reader"></div>
+
+<label>Kelas</label><select id="kelas"></select>
+<label>Subjek</label><select id="subjek"></select>
+<label>Standard Pembelajaran (SP)</label><select id="sp"></select>
+<div id="sum">-</div>
+
+<button id="btnScan" class="scan" onclick="bukaScan()">📷 Imbas QR</button>
+
+<div id="confirm" hidden>
+  <div>ID murid dikesan:</div>
+  <div id="sid"></div>
+  <label>Pilih TP</label>
+  <div id="tps"></div>
+  <button id="btnSimpan" class="save" onclick="simpan()" disabled>✓ Simpan</button>
+  <button class="grey" onclick="bukaScan()">Imbas semula</button>
+  <button class="grey" onclick="batalConfirm()">Batal</button>
+</div>
+
+<div id="msg">Memuatkan…</div>
+<ul id="recent"></ul>
+<a class="small" href="#" onclick="logKeluar();return false;">Tukar kata laluan</a>
+
+<div id="ov">
+  <div class="hint">Halakan kamera ke QR murid</div>
+  <div id="reader"></div>
+  <button class="grey" onclick="tutupScan()">Batal</button>
+</div>
+
 <script src="https://unpkg.com/html5-qrcode"></script>
 <script>
 const API = 'PASTE_URL_EXEC_DI_SINI';
@@ -26,10 +68,143 @@ const API = 'PASTE_URL_EXEC_DI_SINI';
 let TOKEN = localStorage.getItem('rpmtoken') || prompt('Kata laluan:');
 localStorage.setItem('rpmtoken', TOKEN || '');
 
-let info, tp = '', last = '', lastT = 0;
+let info, qr = null, scanning = false, sid = '', tp = '';
 const $ = id => document.getElementById(id);
+const esc = x => String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const say = (t, c) => { $('msg').textContent = t; $('msg').className = c || ''; };
+function logKeluar() { localStorage.removeItem('rpmtoken'); location.reload(); }
 
+function curTab() { return info.tabs.find(t => t.name === $('subjek').value); }
+
+function save() {
+  localStorage.setItem('rpmsel', JSON.stringify(
+    { kelas: $('kelas').value, tab: $('subjek').value, sp: $('sp').value }));
+  const t = curTab();
+  $('sum').textContent = t ? t.kelas + ' · T' + t.t + ' ' + t.s + ' · SP ' + $('sp').value : '-';
+}
+
+function fillKelas(sel) {
+  const list = [...new Set(info.tabs.map(t => t.kelas))];
+  $('kelas').innerHTML = list.map(k => '<option>' + esc(k) + '</option>').join('');
+  if (sel && list.includes(sel.kelas)) $('kelas').value = sel.kelas;
+  fillSubjek(sel);
+}
+function fillSubjek(sel) {
+  const ts = info.tabs.filter(t => t.kelas === $('kelas').value);
+  $('subjek').innerHTML = ts.map(t =>
+    '<option value="' + esc(t.name) + '">T' + esc(t.t) + ' ' + esc(t.s) + '</option>').join('');
+  if (sel && ts.some(t => t.name === sel.tab)) $('subjek').value = sel.tab;
+  fillSp(sel);
+}
+function fillSp(sel) {
+  const t = curTab();
+  $('sp').innerHTML = t.sp.map(s => '<option>' + esc(s.kod) + '</option>').join('');
+  if (sel && t.sp.some(s => s.kod === sel.sp)) $('sp').value = sel.sp;
+  fillTp();
+  save();
+}
+function fillTp() {
+  const s = curTab().sp.find(x => x.kod === $('sp').value);
+  tp = '';
+  $('btnSimpan').disabled = true;
+  $('tps').innerHTML = '';
+  s.tp.forEach(v => {
+    const b = document.createElement('button');
+    b.textContent = v;
+    b.onclick = () => pick(String(v));
+    $('tps').appendChild(b);
+  });
+}
+function pick(v) {
+  tp = v;
+  [...$('tps').children].forEach(c => c.classList.toggle('on', c.textContent === v));
+  $('btnSimpan').disabled = !sid;
+}
+
+// ---------- full-screen scanner ----------
+async function stopQr() {
+  if (qr) {
+    try { await qr.stop(); } catch (e) {}
+    try { qr.clear(); } catch (e) {}
+    qr = null;
+  }
+}
+async function bukaScan() {
+  $('confirm').hidden = true;
+  say('', '');
+  $('ov').style.display = 'flex';
+  try {
+    await stopQr();
+    qr = new Html5Qrcode('reader');
+    scanning = true;
+    await qr.start({ facingMode: 'environment' },
+      { fps: 10, qrbox: (w, h) => { const s = Math.floor(Math.min(w, h) * 0.7); return { width: s, height: s }; } },
+      onScan, () => {});
+  } catch (e) {
+    scanning = false;
+    $('ov').style.display = 'none';
+    say('Kamera gagal: ' + e, 'err');
+  }
+}
+async function tutupScan() {
+  scanning = false;
+  await stopQr();
+  $('ov').style.display = 'none';
+  say('Imbasan dibatalkan.');
+}
+async function onScan(text) {
+  if (!scanning) return;
+  scanning = false;                         // accept only the first decode
+  sid = String(text).trim();
+  navigator.vibrate && navigator.vibrate(100);
+  await stopQr();
+  $('ov').style.display = 'none';
+  $('sid').textContent = sid;
+  tp = '';
+  [...$('tps').children].forEach(c => c.classList.remove('on'));
+  $('btnSimpan').disabled = true;
+  $('confirm').hidden = false;
+  say('Sahkan ID, pilih TP, kemudian Simpan.');
+}
+function batalConfirm() {
+  sid = '';
+  $('confirm').hidden = true;
+  say('Dibatalkan.');
+}
+
+// ---------- save ----------
+function addRecent(text, bad) {
+  const li = document.createElement('li');
+  li.textContent = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) + '  ' + text;
+  if (bad) li.className = 'bad';
+  $('recent').prepend(li);
+  while ($('recent').children.length > 10) $('recent').lastChild.remove();
+}
+async function simpan() {
+  if (!sid || !tp) return;
+  $('btnSimpan').disabled = true;
+  say('Menghantar…');
+  try {
+    const r = await (await fetch(API, { method: 'POST',
+      body: JSON.stringify({ token: TOKEN, id: sid, tab: $('subjek').value, sp: $('sp').value, tp })
+    })).json();
+    if (r.ok) {
+      const m = '✓ ' + r.nama + ' · ' + r.sp + ' · TP ' + r.tp;
+      say(m, 'ok'); addRecent(m, false);
+      navigator.vibrate && navigator.vibrate(100);
+      sid = '';
+      $('confirm').hidden = true;
+    } else {
+      say(r.error, 'err'); addRecent('✗ ' + r.error, true);
+      $('btnSimpan').disabled = false;       // stay on the panel so you can rescan
+    }
+  } catch (e) {
+    say('Gagal hantar: ' + e, 'err');
+    $('btnSimpan').disabled = false;
+  }
+}
+
+// ---------- start ----------
 async function init() {
   try {
     info = await (await fetch(API + '?token=' + encodeURIComponent(TOKEN))).json();
@@ -37,42 +212,17 @@ async function init() {
       localStorage.removeItem('rpmtoken');
       return say(info.error + ' (muat semula & cuba lagi)', 'err');
     }
-    $('tab').innerHTML = info.tabs.map(t => `<option>${t.name}</option>`).join('');
-    $('tab').onchange = fillSp; $('sp').onchange = fillTp;
-    fillSp();
-    new Html5Qrcode('reader').start({ facingMode: 'environment' },
-      { fps: 10, qrbox: 220 }, onScan);
+    if (!info.tabs.length) return say('Tiada tab RPM dijumpai. Cipta RPM dahulu.', 'err');
+    if (!info.tabs[0].kelas) return say('Skrip belum dikemas kini. Deploy versi baharu di Apps Script.', 'err');
+
+    let sel = {};
+    try { sel = JSON.parse(localStorage.getItem('rpmsel') || '{}'); } catch (e) {}
+    fillKelas(sel);
+    $('kelas').onchange = () => fillSubjek();
+    $('subjek').onchange = () => fillSp();
+    $('sp').onchange = () => { fillTp(); save(); };
+    say('Pilih kelas, subjek dan SP, kemudian tekan Imbas QR.');
   } catch (e) { say('Gagal sambung: ' + e, 'err'); }
-}
-function curTab() { return info.tabs.find(t => t.name === $('tab').value); }
-function fillSp() {
-  $('sp').innerHTML = curTab().sp.map(s => `<option>${s.kod}</option>`).join('');
-  fillTp();
-}
-function fillTp() {
-  const s = curTab().sp.find(x => x.kod === $('sp').value);
-  tp = '';
-  $('tps').innerHTML = '';
-  s.tp.forEach(v => {
-    const b = document.createElement('button');
-    b.textContent = v;
-    b.onclick = () => { tp = v; [...$('tps').children].forEach(c => c.classList.toggle('on', c === b)); };
-    $('tps').appendChild(b);
-  });
-}
-async function onScan(text) {
-  const now = Date.now();
-  if (text === last && now - lastT < 3000) return;   // ignore repeat scans within 3s
-  if (!tp) return say('Pilih TP dahulu', 'err');
-  last = text; lastT = now;
-  say('Menghantar…');
-  try {
-    const r = await (await fetch(API, { method: 'POST',
-      body: JSON.stringify({ token: TOKEN, id: text, tab: $('tab').value, sp: $('sp').value, tp })
-    })).json();
-    if (r.ok) { say(`✓ ${r.nama} · ${r.sp} · TP ${r.tp}`, 'ok'); navigator.vibrate && navigator.vibrate(100); }
-    else say(r.error, 'err');
-  } catch (e) { say('Gagal hantar: ' + e, 'err'); }
 }
 init();
 </script></body></html>
