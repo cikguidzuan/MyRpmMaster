@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ms"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Imbas RPM</title>
+<style>
+ body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:480px;margin:auto}
+ select,button{font-size:16px;padding:10px;margin:4px 0;width:100%;box-sizing:border-box}
+ #tps{display:flex;flex-wrap:wrap;gap:6px}
+ #tps button{width:auto;flex:1;min-width:56px}
+ #tps button.on{background:#1967d2;color:#fff}
+ #msg{padding:12px;margin:8px 0;border-radius:6px;background:#eee;font-size:16px}
+ .ok{background:#ceead6!important}.err{background:#fad2cf!important}
+ #reader{width:100%}
+</style></head><body>
+<select id="tab"></select>
+<select id="sp"></select>
+<div id="tps"></div>
+<div id="msg">Pilih tab, SP dan TP, kemudian imbas.</div>
+<div id="reader"></div>
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxchR_Qnt_6jNIW1Kwp6glPZ3bwcJuA9ABdniYNkNeYTbuMFbsi1EyIFqvzIo4VFpy-/exec';
+const TOKEN = 'Idzuan';
+let info, tp = '', last = '', lastT = 0;
+const $ = id => document.getElementById(id);
+const say = (t, c) => { $('msg').textContent = t; $('msg').className = c || ''; };
+
+async function init() {
+  try {
+    info = await (await fetch(API + '?token=' + encodeURIComponent(TOKEN))).json();
+    if (!info.ok) return say(info.error, 'err');
+    $('tab').innerHTML = info.tabs.map(t => `<option>${t.name}</option>`).join('');
+    $('tab').onchange = fillSp; $('sp').onchange = fillTp;
+    fillSp();
+    new Html5Qrcode('reader').start({ facingMode: 'environment' },
+      { fps: 10, qrbox: 220 }, onScan);
+  } catch (e) { say('Gagal sambung: ' + e, 'err'); }
+}
+function curTab() { return info.tabs.find(t => t.name === $('tab').value); }
+function fillSp() {
+  $('sp').innerHTML = curTab().sp.map(s => `<option>${s.kod}</option>`).join('');
+  fillTp();
+}
+function fillTp() {
+  const s = curTab().sp.find(x => x.kod === $('sp').value);
+  tp = '';
+  $('tps').innerHTML = '';
+  s.tp.forEach(v => {
+    const b = document.createElement('button');
+    b.textContent = v;
+    b.onclick = () => { tp = v; [...$('tps').children].forEach(c => c.classList.toggle('on', c === b)); };
+    $('tps').appendChild(b);
+  });
+}
+async function onScan(text) {
+  const now = Date.now();
+  if (text === last && now - lastT < 3000) return;   // ignore repeat scans within 3s
+  if (!tp) return say('Pilih TP dahulu', 'err');
+  last = text; lastT = now;
+  say('Menghantar…');
+  try {
+    const r = await (await fetch(API, { method: 'POST',
+      body: JSON.stringify({ token: TOKEN, id: text, tab: $('tab').value, sp: $('sp').value, tp })
+    })).json();
+    if (r.ok) { say(`✓ ${r.nama} · ${r.sp} · TP ${r.tp}`, 'ok'); navigator.vibrate && navigator.vibrate(100); }
+    else say(r.error, 'err');
+  } catch (e) { say('Gagal hantar: ' + e, 'err'); }
+}
+init();
+</script></body></html>
