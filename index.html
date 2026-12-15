@@ -20,8 +20,12 @@
 <div id="reader"></div>
 <script src="https://unpkg.com/html5-qrcode"></script>
 <script>
-const API = 'https://script.google.com/macros/s/AKfycbxchR_Qnt_6jNIW1Kwp6glPZ3bwcJuA9ABdniYNkNeYTbuMFbsi1EyIFqvzIo4VFpy-/exec';
-const TOKEN = 'Idzuan';
+const API = 'PASTE_URL_EXEC_DI_SINI';
+
+// Password is typed on the phone and stored locally, never in this file
+let TOKEN = localStorage.getItem('rpmtoken') || prompt('Kata laluan:');
+localStorage.setItem('rpmtoken', TOKEN || '');
+
 let info, tp = '', last = '', lastT = 0;
 const $ = id => document.getElementById(id);
 const say = (t, c) => { $('msg').textContent = t; $('msg').className = c || ''; };
@@ -29,7 +33,10 @@ const say = (t, c) => { $('msg').textContent = t; $('msg').className = c || ''; 
 async function init() {
   try {
     info = await (await fetch(API + '?token=' + encodeURIComponent(TOKEN))).json();
-    if (!info.ok) return say(info.error, 'err');
+    if (!info.ok) {
+      localStorage.removeItem('rpmtoken');
+      return say(info.error + ' (muat semula & cuba lagi)', 'err');
+    }
     $('tab').innerHTML = info.tabs.map(t => `<option>${t.name}</option>`).join('');
     $('tab').onchange = fillSp; $('sp').onchange = fillTp;
     fillSp();
