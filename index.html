@@ -1,63 +1,191 @@
 <!DOCTYPE html>
 <html lang="ms"><head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Imbas RPM</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d4ed8">
+<title>RPM Master</title>
 <style>
+ :root{
+  /* spacing: 4/8 grid */
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;
+  /* color: neutrals 90%, one accent, semantic green/red */
+  --bg:#f1f5f9;--card:#fff;--text:#0f172a;--muted:#475569;--line:#e2e8f0;
+  --primary:#1d4ed8;--primary-d:#1e40af;--primary-t:#eff6ff;
+  --ok:#15803d;--bad:#b91c1c;
+  --r:16px;--r-s:12px;
+  --shadow:0 1px 2px rgba(15,23,42,.06),0 6px 20px rgba(15,23,42,.07);
+  color-scheme:light;
+ }
+ *{box-sizing:border-box}
  [hidden]{display:none!important}
- body{font-family:Arial,sans-serif;margin:0;padding:12px;max-width:480px;margin:auto}
- label{font-size:12px;color:#555;display:block;margin-top:6px}
- select,button{font-size:16px;padding:12px;margin:3px 0;width:100%;box-sizing:border-box;border-radius:6px}
- select{border:1px solid #bbb;background:#fff}
- button{border:0;color:#fff;cursor:pointer}
- .scan{background:#188038;font-size:20px;padding:16px;margin-top:12px}
- .save{background:#1a73e8;font-size:18px;padding:14px}
- .grey{background:#5f6368}
- .save:disabled{background:#9db8e6}
- #sum{font-size:13px;background:#e8f0fe;padding:8px;border-radius:6px;margin:8px 0}
- #confirm{border:2px solid #1a73e8;border-radius:8px;padding:10px;margin-top:12px}
- #sid{font-size:28px;letter-spacing:1px}
- #tps{display:flex;flex-wrap:wrap;gap:6px}
- #tps button{width:auto;flex:1;min-width:56px;background:#e8eaed;color:#202124}
- #tps button.on{background:#1967d2;color:#fff}
- #msg{padding:12px;margin:10px 0;border-radius:6px;background:#eee;font-size:16px;min-height:20px}
- .ok{background:#ceead6!important}.err{background:#fad2cf!important}
- #recent{list-style:none;padding:0;font-size:13px}
- #recent li{padding:4px 0;border-bottom:1px solid #eee}
- #recent li.bad{color:#a50e0e}
- a.small{font-size:12px;color:#777}
+ html{-webkit-text-size-adjust:100%}
+ body{margin:0;background:var(--bg);color:var(--text);
+  font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+  -webkit-tap-highlight-color:transparent;
+  padding-bottom:calc(var(--s6) + env(safe-area-inset-bottom))}
+
+ /* app bar */
+ .bar{background:var(--primary);color:#fff;
+  padding:calc(var(--s5) + env(safe-area-inset-top)) var(--s4) calc(var(--s6) + var(--s2))}
+ .bar .in{max-width:480px;margin:auto}
+ .bar h1{margin:0;font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.02em}
+ .bar p{margin:var(--s1) 0 0;font-size:14px;opacity:.85}
+
+ main{max-width:480px;margin:calc(-1 * var(--s5)) auto 0;padding:0 var(--s4);display:grid;gap:var(--s4)}
+ #app{display:grid;gap:var(--s4)}
+
+ /* cards */
+ .card{background:var(--card);border-radius:var(--r);padding:var(--s4);box-shadow:var(--shadow)}
+ .card.accent{border:2px solid var(--primary)}
+ .card.center{text-align:center;padding:var(--s6) var(--s4)}
+ .card h2{margin:0 0 var(--s3);font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+ .lbl{font-size:14px;font-weight:600;margin-bottom:var(--s2)}
+ .field{margin-bottom:var(--s3)}
+ .field:last-child{margin-bottom:0}
+ .field label{display:block;font-size:14px;font-weight:600;margin-bottom:var(--s1)}
+
+ select{width:100%;height:52px;padding:0 44px 0 var(--s3);font:inherit;color:var(--text);
+  background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 16px center;
+  border:1.5px solid #cbd5e1;border-radius:var(--r-s);-webkit-appearance:none;appearance:none}
+ select:focus{border-color:var(--primary)}
+ :focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+
+ /* buttons */
+ .btn{display:flex;align-items:center;justify-content:center;gap:var(--s2);width:100%;
+  min-height:56px;padding:0 var(--s4);font:inherit;font-size:17px;font-weight:700;
+  border:0;border-radius:var(--r-s);cursor:pointer;transition:transform .08s,background .15s}
+ .btn:active{transform:scale(.98)}
+ .btn svg{width:22px;height:22px}
+ .btn-primary{background:var(--primary);color:#fff}
+ .btn-primary:active{background:var(--primary-d)}
+ .btn-scan{background:var(--ok);color:#fff;min-height:64px;font-size:19px}
+ .btn-outline{background:#fff;color:var(--primary);border:2px solid var(--primary)}
+ .btn-ghost{background:transparent;color:var(--muted);min-height:48px;font-weight:600;font-size:15px}
+ .btn-light{background:rgba(255,255,255,.12);color:#fff;border:2px solid rgba(255,255,255,.55)}
+ .btn:disabled{background:#cbd5e1;color:#64748b;cursor:not-allowed;transform:none}
+ .row{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2);margin-top:var(--s2)}
+ .hint{margin:var(--s3) 0 0;text-align:center;font-size:14px;color:var(--muted)}
+
+ /* confirm card */
+ .chips{display:flex;flex-wrap:wrap;gap:var(--s2);margin-bottom:var(--s3)}
+ .chip{font-size:13px;font-weight:600;padding:var(--s1) var(--s3);border-radius:999px;background:var(--primary-t);color:var(--primary-d)}
+ .idbox{text-align:center;padding:var(--s4);background:var(--primary-t);border-radius:var(--r-s);margin-bottom:var(--s4)}
+ .idbox small{display:block;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+ #sid{font-size:34px;line-height:1.2;font-weight:800;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+ .tps{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:var(--s2);margin-bottom:var(--s4)}
+ .tp{min-height:60px;font:inherit;font-size:22px;font-weight:800;border-radius:var(--r-s);
+  border:3px solid transparent;background:var(--bg-c,#e2e8f0);color:var(--fg-c,#0f172a);cursor:pointer}
+ .tp[aria-pressed="true"]{border-color:var(--fg-c,#0f172a)}
+ .tp[aria-pressed="true"]::before{content:"✓ "}
+ [data-v="1"]{--bg-c:#fee2e2;--fg-c:#991b1b}
+ [data-v="2"]{--bg-c:#fef3c7;--fg-c:#92400e}
+ [data-v="3"]{--bg-c:#dbeafe;--fg-c:#1e40af}
+ [data-v="4"]{--bg-c:#dcfce7;--fg-c:#166534}
+ [data-v="5"]{--bg-c:#bfdbfe;--fg-c:#1e3a8a}
+ [data-v="6"]{--bg-c:#bbf7d0;--fg-c:#14532d}
+ [data-v="7"]{--bg-c:#e9d5ff;--fg-c:#6b21a8}
+ [data-v="8"]{--bg-c:#fbcfe8;--fg-c:#9d174d}
+ [data-v="TD"]{--bg-c:#e2e8f0;--fg-c:#334155}
+
+ /* recent */
+ .recent{list-style:none;margin:0;padding:0}
+ .recent li{display:flex;justify-content:space-between;align-items:center;gap:var(--s3);
+  padding:var(--s3) 0;border-top:1px solid var(--line)}
+ .recent li:first-child{border-top:0;padding-top:0}
+ .recent .nm{font-weight:600}
+ .recent .meta{font-size:13px;color:var(--muted)}
+ .recent .bad .nm{color:var(--bad)}
+ .recent .right{text-align:right;flex:none}
+ .tpchip{display:inline-block;min-width:44px;text-align:center;font-size:14px;font-weight:800;
+  padding:2px var(--s3);border-radius:999px;background:var(--bg-c);color:var(--fg-c)}
+ .recent time{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+
+ /* toast */
+ #toast{position:fixed;left:var(--s4);right:var(--s4);bottom:calc(var(--s4) + env(safe-area-inset-bottom));
+  max-width:448px;margin:auto;padding:var(--s3) var(--s4);border-radius:var(--r-s);
+  background:var(--text);color:#fff;font-size:15px;font-weight:600;
+  box-shadow:0 8px 24px rgba(15,23,42,.3);z-index:200;
+  opacity:0;transform:translateY(16px);pointer-events:none;transition:opacity .2s,transform .2s}
+ #toast.show{opacity:1;transform:none}
+ #toast.ok{background:var(--ok)}
+ #toast.err{background:var(--bad)}
+
+ /* loading */
+ .spin{width:32px;height:32px;margin:0 auto var(--s3);border:4px solid var(--line);
+  border-top-color:var(--primary);border-radius:50%;animation:sp .8s linear infinite}
+ @keyframes sp{to{transform:rotate(360deg)}}
+ #loading p{margin:0 0 var(--s3);color:var(--muted)}
+ #retry{margin-top:var(--s2)}
+
  /* full-screen scanner */
  #ov{position:fixed;top:0;left:0;right:0;bottom:0;height:100vh;height:100dvh;
-     background:#000;z-index:100;display:none;flex-direction:column;padding:10px;box-sizing:border-box}
- #ov .hint{color:#fff;text-align:center;padding:8px;font-size:16px}
- #reader{flex:1;width:100%;overflow:hidden}
+  background:#0b1220;z-index:100;display:none;flex-direction:column}
+ .ov-top{padding:calc(var(--s4) + env(safe-area-inset-top)) var(--s4) var(--s3);color:#fff;text-align:center}
+ .ov-top strong{display:block;font-size:20px}
+ .ov-top span{font-size:14px;opacity:.8}
+ #reader{flex:1;min-height:0;width:100%;overflow:hidden}
+ .ov-bot{padding:var(--s4) var(--s4) calc(var(--s4) + env(safe-area-inset-bottom))}
+
+ @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body>
 
-<label>Kelas</label><select id="kelas"></select>
-<label>Subjek</label><select id="subjek"></select>
-<label>Standard Pembelajaran (SP)</label><select id="sp"></select>
-<div id="sum">-</div>
+<header class="bar"><div class="in">
+  <h1>RPM Master</h1>
+  <p>Rekod Perkembangan Murid</p>
+</div></header>
 
-<button id="btnScan" class="scan" onclick="bukaScan()">📷 Imbas QR</button>
+<main>
+  <section id="loading" class="card center" role="status">
+    <div class="spin" aria-hidden="true"></div>
+    <p id="loadtxt">Memuatkan kelas…</p>
+    <button id="retry" class="btn btn-outline" hidden onclick="location.reload()">Cuba lagi</button>
+  </section>
 
-<div id="confirm" hidden>
-  <div>ID murid dikesan:</div>
-  <div id="sid"></div>
-  <label>Pilih TP</label>
-  <div id="tps"></div>
-  <button id="btnSimpan" class="save" onclick="simpan()" disabled>✓ Simpan</button>
-  <button class="grey" onclick="bukaScan()">Imbas semula</button>
-  <button class="grey" onclick="batalConfirm()">Batal</button>
-</div>
+  <div id="app" hidden>
+    <section class="card">
+      <h2>1 · Pilih kelas &amp; SP</h2>
+      <div class="field"><label for="kelas">Kelas</label><select id="kelas"></select></div>
+      <div class="field"><label for="subjek">Subjek</label><select id="subjek"></select></div>
+      <div class="field"><label for="sp">Standard Pembelajaran (SP)</label><select id="sp"></select></div>
+    </section>
 
-<div id="msg">Memuatkan…</div>
-<ul id="recent"></ul>
-<a class="small" href="#" onclick="logKeluar();return false;">Tukar kata laluan</a>
+    <section class="card">
+      <h2>2 · Imbas</h2>
+      <button id="btnScan" class="btn btn-scan" onclick="bukaScan()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></svg>
+        Imbas QR murid
+      </button>
+      <p id="hint" class="hint">Pilih kelas dan SP, kemudian tekan Imbas.</p>
+    </section>
 
-<div id="ov">
-  <div class="hint">Halakan kamera ke QR murid</div>
+    <section id="confirm" class="card accent" hidden>
+      <h2>3 · Sahkan &amp; simpan</h2>
+      <div id="chips" class="chips"></div>
+      <div class="idbox"><small>ID murid</small><div id="sid"></div></div>
+      <div class="lbl">Pilih TP</div>
+      <div id="tps" class="tps" role="group" aria-label="Pilih TP"></div>
+      <button id="btnSimpan" class="btn btn-primary" onclick="simpan()" disabled>✓ Simpan</button>
+      <div class="row">
+        <button class="btn btn-outline" onclick="bukaScan()">Imbas semula</button>
+        <button class="btn btn-ghost" onclick="batalConfirm()">Batal</button>
+      </div>
+    </section>
+
+    <section id="recentCard" class="card" hidden>
+      <h2>Imbasan terkini</h2>
+      <ul id="recent" class="recent"></ul>
+    </section>
+
+    <button class="btn btn-ghost" onclick="logKeluar()">Tukar kata laluan</button>
+  </div>
+</main>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<div id="ov" role="dialog" aria-modal="true" aria-label="Pengimbas QR">
+  <div class="ov-top"><strong>Imbas QR murid</strong><span>Halakan kamera ke kod pada buku</span></div>
   <div id="reader"></div>
-  <button class="grey" onclick="tutupScan()">Batal</button>
+  <div class="ov-bot"><button class="btn btn-light" onclick="tutupScan()">Batal</button></div>
 </div>
 
 <script src="https://unpkg.com/html5-qrcode"></script>
@@ -68,19 +196,33 @@ const API = 'PASTE_URL_EXEC_DI_SINI';
 let TOKEN = localStorage.getItem('rpmtoken') || prompt('Kata laluan:');
 localStorage.setItem('rpmtoken', TOKEN || '');
 
-let info, qr = null, scanning = false, sid = '', tp = '';
+let info, qr = null, scanning = false, sid = '', tp = '', tt;
 const $ = id => document.getElementById(id);
 const esc = x => String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const say = (t, c) => { $('msg').textContent = t; $('msg').className = c || ''; };
 function logKeluar() { localStorage.removeItem('rpmtoken'); location.reload(); }
 
-function curTab() { return info.tabs.find(t => t.name === $('subjek').value); }
+// ok/err -> toast; anything else -> hint text under the scan button
+function say(t, c) {
+  if (c === 'ok' || c === 'err') {
+    const el = $('toast');
+    el.textContent = t;
+    el.className = 'show ' + c;
+    clearTimeout(tt);
+    tt = setTimeout(() => { el.className = ''; }, c === 'err' ? 6000 : 3500);
+  } else { $('hint').textContent = t; }
+}
+function ralat(t) {
+  $('app').hidden = true;
+  $('loading').hidden = false;
+  $('loading').querySelector('.spin').hidden = true;
+  $('loadtxt').textContent = t;
+  $('retry').hidden = false;
+}
 
+function curTab() { return info.tabs.find(t => t.name === $('subjek').value); }
 function save() {
   localStorage.setItem('rpmsel', JSON.stringify(
     { kelas: $('kelas').value, tab: $('subjek').value, sp: $('sp').value }));
-  const t = curTab();
-  $('sum').textContent = t ? t.kelas + ' · T' + t.t + ' ' + t.s + ' · SP ' + $('sp').value : '-';
 }
 
 function fillKelas(sel) {
@@ -110,14 +252,17 @@ function fillTp() {
   $('tps').innerHTML = '';
   s.tp.forEach(v => {
     const b = document.createElement('button');
+    b.className = 'tp';
+    b.dataset.v = String(v);
     b.textContent = v;
+    b.setAttribute('aria-pressed', 'false');
     b.onclick = () => pick(String(v));
     $('tps').appendChild(b);
   });
 }
 function pick(v) {
   tp = v;
-  [...$('tps').children].forEach(c => c.classList.toggle('on', c.textContent === v));
+  [...$('tps').children].forEach(c => c.setAttribute('aria-pressed', String(c.dataset.v === v)));
   $('btnSimpan').disabled = !sid;
 }
 
@@ -131,7 +276,6 @@ async function stopQr() {
 }
 async function bukaScan() {
   $('confirm').hidden = true;
-  say('', '');
   $('ov').style.display = 'flex';
   try {
     await stopQr();
@@ -159,12 +303,16 @@ async function onScan(text) {
   navigator.vibrate && navigator.vibrate(100);
   await stopQr();
   $('ov').style.display = 'none';
+
+  const t = curTab();
+  $('chips').innerHTML = [t.kelas, 'T' + t.t + ' ' + t.s, 'SP ' + $('sp').value]
+    .map(x => '<span class="chip">' + esc(x) + '</span>').join('');
   $('sid').textContent = sid;
   tp = '';
-  [...$('tps').children].forEach(c => c.classList.remove('on'));
+  [...$('tps').children].forEach(c => c.setAttribute('aria-pressed', 'false'));
   $('btnSimpan').disabled = true;
   $('confirm').hidden = false;
-  say('Sahkan ID, pilih TP, kemudian Simpan.');
+  $('confirm').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function batalConfirm() {
   sid = '';
@@ -172,13 +320,27 @@ function batalConfirm() {
   say('Dibatalkan.');
 }
 
-// ---------- save ----------
-function addRecent(text, bad) {
+// ---------- recent list + save ----------
+function addRecent(ok, name, meta, tpv) {
   const li = document.createElement('li');
-  li.textContent = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' }) + '  ' + text;
-  if (bad) li.className = 'bad';
+  if (!ok) li.className = 'bad';
+  const left = document.createElement('div');
+  const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = (ok ? '' : '✗ ') + name;
+  const mt = document.createElement('div'); mt.className = 'meta'; mt.textContent = meta;
+  left.append(nm, mt);
+  const right = document.createElement('div'); right.className = 'right';
+  if (ok) {
+    const chip = document.createElement('span');
+    chip.className = 'tpchip'; chip.dataset.v = String(tpv); chip.textContent = 'TP ' + tpv;
+    right.appendChild(chip);
+  }
+  const tm = document.createElement('time');
+  tm.textContent = new Date().toLocaleTimeString('ms-MY', { hour: '2-digit', minute: '2-digit' });
+  right.appendChild(tm);
+  li.append(left, right);
   $('recent').prepend(li);
   while ($('recent').children.length > 10) $('recent').lastChild.remove();
+  $('recentCard').hidden = false;
 }
 async function simpan() {
   if (!sid || !tp) return;
@@ -189,13 +351,15 @@ async function simpan() {
       body: JSON.stringify({ token: TOKEN, id: sid, tab: $('subjek').value, sp: $('sp').value, tp })
     })).json();
     if (r.ok) {
-      const m = '✓ ' + r.nama + ' · ' + r.sp + ' · TP ' + r.tp;
-      say(m, 'ok'); addRecent(m, false);
+      say('✓ ' + r.nama + ' · TP ' + r.tp + ' disimpan', 'ok');
+      addRecent(true, r.nama, 'SP ' + r.sp, r.tp);
       navigator.vibrate && navigator.vibrate(100);
       sid = '';
       $('confirm').hidden = true;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      say(r.error, 'err'); addRecent('✗ ' + r.error, true);
+      say(r.error, 'err');
+      addRecent(false, r.error, 'ID ' + sid);
       $('btnSimpan').disabled = false;       // stay on the panel so you can rescan
     }
   } catch (e) {
@@ -210,10 +374,10 @@ async function init() {
     info = await (await fetch(API + '?token=' + encodeURIComponent(TOKEN))).json();
     if (!info.ok) {
       localStorage.removeItem('rpmtoken');
-      return say(info.error + ' (muat semula & cuba lagi)', 'err');
+      return ralat(info.error + '. Muat semula dan masukkan kata laluan semula.');
     }
-    if (!info.tabs.length) return say('Tiada tab RPM dijumpai. Cipta RPM dahulu.', 'err');
-    if (!info.tabs[0].kelas) return say('Skrip belum dikemas kini. Deploy versi baharu di Apps Script.', 'err');
+    if (!info.tabs.length) return ralat('Tiada tab RPM dijumpai. Cipta RPM dahulu.');
+    if (!info.tabs[0].kelas) return ralat('Skrip belum dikemas kini. Deploy versi baharu di Apps Script.');
 
     let sel = {};
     try { sel = JSON.parse(localStorage.getItem('rpmsel') || '{}'); } catch (e) {}
@@ -221,8 +385,10 @@ async function init() {
     $('kelas').onchange = () => fillSubjek();
     $('subjek').onchange = () => fillSp();
     $('sp').onchange = () => { fillTp(); save(); };
-    say('Pilih kelas, subjek dan SP, kemudian tekan Imbas QR.');
-  } catch (e) { say('Gagal sambung: ' + e, 'err'); }
+
+    $('loading').hidden = true;
+    $('app').hidden = false;
+  } catch (e) { ralat('Gagal sambung: ' + e); }
 }
 init();
 </script></body></html>
